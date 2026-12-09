@@ -736,11 +736,21 @@ ggml_metal_device_t ggml_metal_device_init(int device) {
 
             dev->props.has_bfloat  = [dev->mtl_device supportsFamily:MTLGPUFamilyMetal3_GGML];
             dev->props.has_bfloat |= [dev->mtl_device supportsFamily:MTLGPUFamilyApple6];
+#if TARGET_OS_IOS
+            // A19 Pro 上恢复 BF16 后出现计算 pipeline 错误；先禁用 BF16 路径以验证根因，其他 Metal 算子继续使用 GPU。
+            dev->props.has_bfloat = false;
+            GGML_LOG_INFO("%s: iOS BF16 offload disabled for pipeline diagnosis\n", __func__);
+#endif
             if (getenv("GGML_METAL_BF16_DISABLE") != NULL) {
                 dev->props.has_bfloat = false;
             }
 
             dev->props.has_tensor = [dev->mtl_device supportsFamily:MTLGPUFamilyMetal4_GGML];
+#if TARGET_OS_IOS
+            // A19 Pro 的 Tensor API 路径曾产生乱码；仅禁用该路径，其他 Metal 算子继续使用 GPU。
+            dev->props.has_tensor = false;
+            GGML_LOG_INFO("%s: iOS tensor API disabled for output stability\n", __func__);
+#endif
             if (getenv("GGML_METAL_TENSOR_DISABLE") != NULL) {
                 dev->props.has_tensor = false;
             }
